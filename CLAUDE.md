@@ -667,6 +667,21 @@ generarlo, me saque un aviso"*. Funciona así:
   violaciones. Antes de generalizar, el mismo recorrido con los nombres fijos daba el mismo resultado. **No se ha
   probado con menús escolares reales.**
 
+### Nevera y sobrantes (`server/prompts/fridge.ts`, `server/pipeline/leftovers.ts`)
+
+Pedido: poder decir qué hay en casa al planificar. **Todo opcional y solo de esa generación** (estado de `/planificador`, no se guarda en la familia ni en la semana). `components/menu/fridge-ingredients.tsx` tiene dos listas de chips: **ingredientes de la nevera o la despensa** (máx. 30) y **sobrantes** (platos ya cocinados, máx. 10); ambos ≤40 caracteres, sin caracteres de control y sin duplicados. Viajan en el campo multipart `fridge` (JSON `{ ingredients, leftovers }`) de `POST /api/menus/plan` y se validan con `FridgeContextSchema` porque acaban en el prompt de Gemini.
+- **Ingredientes**: línea en el prompt de usuario del Paso 2 ("ya tiene en casa (nevera o despensa)"; "aprovéchalos, perecederos antes, sin forzar; las reglas mandan"). Es orientación, nada comprueba que se usen. `/generate` y "Cambiar" no la reciben.
+- **Sobrantes**: se piden como plato entero, con el texto EXACTO como `title`, en los primeros días. **Sí se verifican**: `checkLeftovers` añade una violación `sobrante_no_usado` (con reintento, como el resto de reglas). Los huecos cuyo título coincide (`leftoverSlotKeys`, sin tildes ni mayúsculas) **no pasan por Tavily ni por el Paso 4**: `assembleWeek` los monta con `leftoverDish` (`sourceName: 'Sobrante'`, sin ingredientes ni receta). Cuentan para los límites semanales de proteína. La lista de la compra los ignora por la descripción "Sobrante ya cocinado".
+- Modo pruebas: `fake-gemini.ts` coloca los sobrantes en los primeros huecos (lee el formato de la línea `(sobrantes): "…"`).
+- **Probado** en modo pruebas (0 violaciones, sobrantes sin receta, validación 400). **No probado con Gemini real**, ni la UI en navegador.
+
+### Borrador automático de la semana (`lib/draft.ts`)
+
+Pedido: *"se me salió el navegador y lo perdí todo"*. Elegido: **en el navegador (localStorage), automático con aviso**. Se guarda un borrador por familia y semana (`mesamia:draft:<familyId>:<weekStart>`): la propuesta original de la IA (`week`, la que compara `diffChanges`), los platos actuales con los cambios (`days`), el menú escolar extraído y lo de la nevera. Se escribe **tras generar** y **tras cada cambio de plato** (`WeekView` avisa con `onDaysChange`) y se borra **al confirmar y guardar** (`onSaved`). Al volver a `/planificador` a una semana sin nada generado, `DraftNotice` ofrece "Recuperar borrador" o "Descartar" (`WeekView` recibe `initialDays`); bajo la semana se ve "Borrador guardado automáticamente en este navegador · hora".
+- Todo con `try/catch` (ventana privada, cuota): sin localStorage la app funciona igual. Los borradores de más de 30 días se borran solos.
+- **No se guardan** los archivos subidos (el menú escolar ya extraído sí) ni una generación en curso (si se cierra a mitad, la petición se pierde). Solo ese navegador y equipo; no es BD.
+- **Probado** la lógica de `lib/draft.ts` con un localStorage simulado (guardar, cargar, aislar por familia y semana, podar, corrupto, borrar). **Probado en Chrome real (CDP, modo pruebas, sin LLM)**: generar → borrador creado → cambio manual → cerrar Chrome del todo y reabrir con el mismo perfil → aviso → recuperar (14 platos, cambio intacto) → confirmar y guardar (borrador borrado; la semana guardada trae el plato manual) → generar otra vez → Descartar (borrado, sin aviso al recargar).
+
 ### Cookidoo: búsqueda aparte (opción B, elegida por el usuario por coste de Tavily)
 
 Antes casi nunca salía Cookidoo, y no era un fallo. Se investigó con 5 platos típicos:

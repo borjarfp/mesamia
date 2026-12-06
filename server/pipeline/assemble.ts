@@ -14,7 +14,8 @@ import { slotKey } from './step3-fetch-recipes'
 // (sustitución) day/meal es el mismo para las N alternativas — usar slotKey(day, meal) ahí
 // colisionaría y las N alternativas leerían siempre la misma entrada del mapa (bug real, cazado
 // probando con la API real: las 3 alternativas salían con el mismo título/receta).
-export function dishFromPlannedSlot(dish: PlannedDish, key: string, selected: Map<string, SelectedRecipe>): FinalDish {
+export function dishFromPlannedSlot(dish: PlannedDish, key: string, selected: Map<string, SelectedRecipe>, leftover = false): FinalDish {
+  if (leftover) return leftoverDish(dish)
   const recipe = selected.get(key)
   if (recipe) {
     const { source, ...content } = recipe
@@ -40,7 +41,7 @@ export function dishFromPlannedSlot(dish: PlannedDish, key: string, selected: Ma
 // los 7 días — la comida de lunes a viernes es una comida real para los padres, no el menú
 // escolar: eso solo se usa como contexto en el Paso 2 para que la cena no lo repita, nunca ocupa
 // un hueco ni se muestra aquí, a petición explícita).
-export function assembleWeek(plannedSlots: PlannedDish[], selected: Map<string, SelectedRecipe>): WeekPlan {
+export function assembleWeek(plannedSlots: PlannedDish[], selected: Map<string, SelectedRecipe>, leftoverKeys: Set<string> = new Set()): WeekPlan {
   const days: FinalDayPlan[] = DAY_NAMES.map(day => {
     const lunchSlot = plannedSlots.find(slot => slot.day === day && slot.meal === 'comida')
     const dinnerSlot = plannedSlots.find(slot => slot.day === day && slot.meal === 'cena')
@@ -51,15 +52,30 @@ export function assembleWeek(plannedSlots: PlannedDish[], selected: Map<string, 
       // Gemini se saltara alguno pese a normalizeSlots (server/pipeline/step2-plan-week.ts), un
       // plato neutro es más seguro que lanzar y tirar todo el pipeline abajo.
       comida: lunchSlot
-        ? dishFromPlannedSlot(lunchSlot, slotKey(lunchSlot.day, lunchSlot.meal), selected)
+        ? dishFromPlannedSlot(lunchSlot, slotKey(lunchSlot.day, lunchSlot.meal), selected, leftoverKeys.has(slotKey(lunchSlot.day, lunchSlot.meal)))
         : fallbackDish(),
       cena: dinnerSlot
-        ? dishFromPlannedSlot(dinnerSlot, slotKey(dinnerSlot.day, dinnerSlot.meal), selected)
+        ? dishFromPlannedSlot(dinnerSlot, slotKey(dinnerSlot.day, dinnerSlot.meal), selected, leftoverKeys.has(slotKey(dinnerSlot.day, dinnerSlot.meal)))
         : fallbackDish(),
     }
   })
 
   return { days, generatedAt: new Date().toISOString() }
+}
+
+// Un sobrante es un plato ya cocinado que la familia tiene en casa: sin receta, sin fuente y sin ingredientes que comprar.
+// La descripción lo dice a propósito: la lista de la compra la lee para no pedir nada por él.
+function leftoverDish(dish: PlannedDish): FinalDish {
+  return {
+    title: dish.title,
+    description: 'Sobrante ya cocinado que tienes en casa: no hace falta cocinar ni comprar nada.',
+    ingredients: [],
+    proteinCategory: dish.proteinCategory,
+    sourceKind: 'ia',
+    sourceName: 'Sobrante',
+    totalTimeMinutes: dish.totalTimeMinutes,
+    difficulty: dish.difficulty,
+  }
 }
 
 function fallbackDish(): FinalDish {

@@ -66,8 +66,9 @@ export const sourceStyles: Record<string, string> = {
   'Directo al Paladar': 'bg-amber-50 text-amber-700 border-amber-100',
   Petitchef: 'bg-violet-50 text-violet-700 border-violet-100',
   Manual: 'bg-slate-100 text-slate-600 border-slate-200',
+  Sobrante: 'bg-sky-50 text-sky-700 border-sky-200',
 }
 
 // Fuentes sin enlace externo real: la IA no enlaza a ningún sitio y "Manual" lo escribiste tú.
 // El resto son webs externas de verdad.
-export const hasExternalLink = (source: string) => !['Generado por IA', 'Manual'].includes(source)
+export const hasExternalLink = (source: string) => !['Generado por IA', 'Manual', 'Sobrante'].includes(source)

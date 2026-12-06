@@ -45,6 +45,9 @@ export function WeekView({
   subtitle = 'Guárdalo o imprímelo para tenerlo siempre a mano.',
   editable = true,
   badgeLabel = 'Listo para ti',
+  initialDays,
+  onDaysChange,
+  onSaved,
 }: {
   week: WeekPlan
   weekLabel: string
@@ -55,9 +58,13 @@ export function WeekView({
   subtitle?: string
   editable?: boolean
   badgeLabel?: string
+  // Borrador (solo planificador): platos de partida con los cambios ya hechos, aviso de cada cambio y de haber guardado la semana.
+  initialDays?: FinalDayPlan[]
+  onDaysChange?: (days: FinalDayPlan[]) => void
+  onSaved?: () => void
 }) {
   const router = useRouter()
-  const [days, setDays] = useState<FinalDayPlan[]>(week.days)
+  const [days, setDays] = useState<FinalDayPlan[]>(initialDays ?? week.days)
   const [selected, setSelected] = useState<Selected | null>(null)
   const [alternatives, setAlternatives] = useState<FinalDish[]>([])
   const [substituting, setSubstituting] = useState(false)
@@ -115,7 +122,9 @@ export function WeekView({
 
   const replace = (dish: FinalDish) => {
     if (!selected) return
-    setDays(current => current.map(item => item.day === selected.day ? { ...item, [selected.meal]: dish } : item))
+    const next = days.map(item => item.day === selected.day ? { ...item, [selected.meal]: dish } : item)
+    setDays(next)
+    onDaysChange?.(next)
     closeDrawer()
   }
   // Plato escrito a mano: título + receta (descripción) + URL de origen opcional (redes sociales,
@@ -140,6 +149,7 @@ export function WeekView({
     setSaveError(null)
     try {
       await saveHistoryEntry(weekLabel, { days, generatedAt: week.generatedAt }, weekStart, diffChanges(week.days, days))
+      onSaved?.()
       setConfirmOpen(false)
       router.push('/guardados')
     } catch (error) {

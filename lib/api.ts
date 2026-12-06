@@ -40,10 +40,11 @@ export type SchoolMenuUpload = { child: string; files: File[] }
 
 // POST /api/menus/plan — pipeline completo (Pasos 1-4) a partir de los archivos subidos. Con
 // `weekStart`, el servidor añade como contexto las 3 semanas guardadas anteriores a esa.
-export async function planFullWeek(uploads: SchoolMenuUpload[], weekStart?: string): Promise<{ schoolMenu: SchoolMenuExtraction; week: WeekPlan; violations: RuleViolation[] }> {
+export async function planFullWeek(uploads: SchoolMenuUpload[], weekStart?: string, fridge?: { ingredients: string[]; leftovers: string[] }): Promise<{ schoolMenu: SchoolMenuExtraction; week: WeekPlan; violations: RuleViolation[] }> {
   const formData = new FormData()
   for (const upload of uploads) for (const file of upload.files) formData.append(upload.child, file)
   if (weekStart) formData.append('weekStart', weekStart)
+  if (fridge && (fridge.ingredients.length > 0 || fridge.leftovers.length > 0)) formData.append('fridge', JSON.stringify(fridge))
   const response = await apiFetch('/api/menus/plan', { method: 'POST', body: formData })
   return parseOrThrow(response)
 }

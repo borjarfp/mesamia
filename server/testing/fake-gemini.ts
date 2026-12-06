@@ -133,6 +133,9 @@ function fakeWeekPlan(prompt: string, rules: FamilyRules): z.infer<typeof WeekPl
     counts[candidate.proteinCategory] = (counts[candidate.proteinCategory] ?? 0) + 1
     slots.push({ day, meal, ...candidate, rationale: 'Plato de prueba (modo pruebas, sin IA).' })
   })
+  // Sobrantes (prompts/fridge.ts): se colocan tal cual en los primeros huecos, como pide el prompt.
+  const leftovers = [...(prompt.match(/\(sobrantes\): (.+?)\.\n/)?.[1].matchAll(/"(.+?)"/g) ?? [])].map(match => match[1])
+  leftovers.forEach((title, index) => { slots[index] = { ...slots[index], title, mainIngredients: ['sobrante'], proteinCategory: 'otro', totalTimeMinutes: 5, difficulty: 'facil', rationale: 'Sobrante (modo pruebas).' } })
   return { slots }
 }
 

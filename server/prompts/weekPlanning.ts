@@ -1,4 +1,5 @@
 import type { FamilyRules } from '../rules/family-rules'
+import { buildFridgeLines, type FridgeContext } from './fridge'
 import { buildNotesLines, buildRestrictionLines, buildWeeklyLimitLines } from './familyRules'
 import { TASTE_CONTEXT_INSTRUCTIONS, TASTE_HISTORY_WEEKS } from '../history/taste-context'
 import { formatSchoolWeek, SCHOOL_CONTEXT_LINES } from './schoolContext'
@@ -39,6 +40,8 @@ export function buildWeekPlanningUserPrompt(
   // Texto de server/history/taste-context.ts ('' o undefined si no hay semanas anteriores).
   tasteContext: string | undefined,
   previousViolations: RuleViolation[] | undefined,
+  // Ingredientes y sobrantes que la familia tiene en casa (opcional, ver prompts/fridge.ts).
+  fridge?: FridgeContext,
 ): string {
   const parts = schoolMenu.children.length > 0
     ? [
@@ -46,6 +49,8 @@ export function buildWeekPlanningUserPrompt(
         formatSchoolWeek(schoolMenu),
       ]
     : ['Esta semana no hay menú escolar que tener en cuenta: planifica los 14 huecos solo con las reglas indicadas.']
+
+  parts.push(...buildFridgeLines(fridge))
 
   if (tasteContext) {
     parts.push(
